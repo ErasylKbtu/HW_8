@@ -1,0 +1,1 @@
+import{r as e}from"./index-DxeV8KJd.js";function m(t,s,n=350){const[r,f]=e.useState(t),[o,u]=e.useState(t),c=e.useRef(s);return e.useEffect(()=>{c.current=s}),t!==o&&(u(t),f(t)),e.useEffect(()=>{if(r===t)return;const i=setTimeout(()=>c.current(r),n);return()=>clearTimeout(i)},[r,t,n]),[r,f]}export{m as u};
