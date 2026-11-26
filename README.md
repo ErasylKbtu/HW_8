@@ -21,7 +21,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Restart Vite after editing `.env.local`. For step-by-step Firebase and GitHub instructions, open **SETUP_RU.md**.
+Restart Vite after editing `.env.local`.
 
 The code can be reviewed and the planner can be used before Firebase configuration. Authentication becomes available after the Firebase project and providers are configured. `npm run check:config` detects missing/example environment values before deployment.
 
@@ -70,9 +70,9 @@ The custom cache is implemented in `src/services/cache.js` and used at the API b
 
 **Expiration / revalidation:** successful results stay in an in-memory Map for **60 seconds**, measured from completion of the request. A fresh result is returned as a copy without another simulated network request. An expired result is fetched again on the next read. The cache clears on page refresh, while the underlying assignment database persists in localStorage.
 
-Search, status/priority/course filters, sorting and pagination are applied to the cached full summary list inside `getAssignments()`. The raw list is independent of those parameters, so one list key can safely serve different URLs. Each detail uses its own ID in the query key. Dashboard reads the complete list and calculates its filtered statistics.
+Search, status/priority/course filters, sorting and pagination are applied to the full summary list by the memoized Redux selector `selectAssignmentsPage` (which uses `queryAssignments()` from the service). The raw list is independent of those parameters, so one list key can safely serve different URLs. Each detail uses its own ID in the query key. Dashboard reads the complete list and calculates its filtered statistics.
 
-**Invalidation:** successful create, update, complete/reopen and delete operations invalidate every `assignments` cache entry. RootLayout then increments `revision`, making the active data view read fresh data. Failed writes leave the last successful cache intact. Reload and Try again clear the assignment cache and make a new request. Authentication changes, storage changes from another tab, network-profile changes and fail-next-request demo buttons also clear this cache.
+**Invalidation:** successful create, update, complete/reopen and delete operations invalidate every `assignments` cache entry. The assignments slice then marks the list as `stale`, so the active view dispatches `fetchAssignments` again and reads fresh data. Failed writes leave the last successful cache intact. Reload and Try again clear the assignment cache and make a new request. Authentication changes, storage changes from another tab, network-profile changes and fail-next-request demo buttons also clear this cache.
 
 **Outdated requests:** the cache tracks the latest request for each key. An invalidation or newer request prevents an older response from populating the cache. Since Homework 08 the Redux thunks keep the latest `requestId` per resource, so an obsolete response cannot replace current UI results. Cancelled and failed responses are never cached. Cached records are cloned before they are returned.
 
@@ -86,13 +86,16 @@ There is no polling or background timer. Revalidation happens on the next read a
 | `/about` | Project and author |
 | `/assignments` | Search, filters, sorting and pagination |
 | `/assignments/:id` | Details, edit, complete/reopen and remove |
+| `/library` | Public API notes with search and pagination (works offline) |
+| `/library/:id` | One public note |
 | `/dashboard` | Four statistics, two breakdowns and course filter |
+| `/offline` | Offline page with Retry connection |
 | `/login` | Email/password and Google login |
 | `/signup` | Signup with password confirmation and validation |
 | `/profile` | Protected profile with email, UID and logout |
 | `*` | Custom 404 |
 
-HashRouter keeps direct links and refresh working on static GitHub Pages. Example: `https://your-host/#/assignments?priority=High&page=2`. Seven page modules use React.lazy/Suspense.
+HashRouter keeps direct links and refresh working on static GitHub Pages. Example: `https://your-host/#/assignments?priority=High&page=2`. Nine page modules use React.lazy/Suspense.
 
 ## Project structure
 
@@ -106,6 +109,9 @@ HashRouter keeps direct links and refresh working on static GitHub Pages. Exampl
 | `src/services/authValidation.js` | Login/signup validation |
 | `src/services/service.js` | Fake API, validation and task persistence |
 | `src/services/cache.js` | Query keys, TTL and invalidation |
+| `src/services/publicApi.js` | Public notes API (JSONPlaceholder) |
+| `src/store/` | Redux Toolkit store, slices, thunks and selectors |
+| `src/pwa/`, `src/sw.js` | Service worker, install, update and connectivity UI |
 | `src/hooks/` | useAuth, useConnectivity, useAssignments, useLibrary, useDebouncedParam |
 | `src/pages/` | Route pages |
 | `src/components/` | Shared UI, cards, forms and states |
@@ -122,7 +128,7 @@ npm run build
 npm run check:config
 ```
 
-Unit tests cover CRUD, URL-style filtering, cancellation, failed writes, cache reuse, expiration, invalidation after mutations, out-of-order responses, cloned cache data, and signup validation.
+Unit tests cover Redux slices/thunks/selectors, CRUD, URL-style filtering, cancellation, failed writes, cache reuse, expiration, invalidation after mutations, out-of-order responses, cloned cache data, and signup validation.
 
 `npm run build` checks that production code compiles. `npm run check:config` checks the six Firebase values and rejects placeholders/emulator configuration. The final acceptance check requires your own Firebase project, enabled providers, authorized hostname, and both sign-in methods tested on the deployed site.
 
@@ -140,16 +146,10 @@ After configuring your Firebase project and creating the intended GitHub reposit
 
 ```powershell
 npm run check:config
-npm run deploy -- -r https://github.com/ErasylKbtu/HW_6.git
+npm run deploy -- -r https://github.com/ErasylKbtu/HW_8.git
 ```
 
-The `predeploy` script checks configuration and builds `dist` before gh-pages publishes it. Set GitHub Settings → Pages → Source to **Deploy from a branch**, branch **gh-pages**, folder **/(root)**. This command publishes the built site; push source files to `main` as described in SETUP_RU.md.
-
-## Alternative: GitHub Actions deployment
-
-The included workflow builds on GitHub. Add all six `VITE_FIREBASE_*` values as **Repository secrets** under Settings → Secrets and variables → Actions. Select Settings → Pages → Source → **GitHub Actions**. Then push main or run the workflow manually.
-
-GitHub Actions cannot read your ignored local `.env.local`; its build receives the six values from repository secrets. It validates those values before publishing.
+The `predeploy` script checks configuration and builds `dist` before gh-pages publishes it. Set GitHub Settings → Pages → Source to **Deploy from a branch**, branch **gh-pages**, folder **/(root)**. This command publishes the built site; push the source files to `main` separately (`git push origin main`).
 
 ## Submission and defense
 

@@ -9,7 +9,7 @@ export default function TaskDetails({ id, locked, onEdit, onRemove, onComplete }
 
   if (result.loading) return <Loading text="Loading assignment details…" />;
   if (result.error?.code === 'NOT_FOUND') return <div className="state-view"><span className="eyebrow">404 · ASSIGNMENT NOT FOUND</span><h3>This assignment is unavailable</h3><p>It may have been removed or the URL may be incorrect.</p><Link className="button primary" to="/assignments">All assignments</Link></div>;
-  if (result.failed) return <ErrorView title="Couldn't load details" message={result.error.message} onRetry={result.retry} />;
+  if (result.failed) return <ErrorView title="Couldn't load details" message={result.error.message} onRetry={result.reload} />;
   const task = result.task;
 
   return <article className="details-content" data-testid="task-details" data-item-id={task.id}>
